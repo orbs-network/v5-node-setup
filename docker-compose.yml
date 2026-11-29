@@ -43,7 +43,7 @@ services:
     logging: *default-logging
     container_name: ethereum-reader
     # Pinned by digest: a tag can be re-pushed on Docker Hub, the digest cannot.
-    image: orbsnetworkstaging/evm-reader:v5.3.3@sha256:912c206902de7cefc07b211c6f86558a95b8e8b47f7151e5ef9e4818e072ab1a
+    image: orbsnetworkstaging/evm-reader:v5.3.4@sha256:7a2b98aea4db19c0b1b341aa1229be12a5bcec96c8f5cfcc01a767a617ea21e3
     command: "npm start"
     # Also holds the state cache (cache/state.json.gz), so a restart resumes instead of
     # replaying from the first block. nginx serves only status.json from here.
@@ -52,6 +52,9 @@ services:
     environment:
       - NODE_ADDRESS
       - ETHEREUM_ENDPOINT
+      # Reads nothing from an RPC that reports another chain id. The reader defaults to 1,
+      # but it is set here so the pin is visible.
+      - ETHEREUM_CHAIN_ID=1
     # The image is built without boyar's healthcheck.js, so check the status file's age like
     # the other services do.
     healthcheck:
@@ -64,7 +67,7 @@ services:
   matic-reader:
     logging: *default-logging
     container_name: matic-reader
-    image: orbsnetworkstaging/evm-reader:v5.3.3@sha256:912c206902de7cefc07b211c6f86558a95b8e8b47f7151e5ef9e4818e072ab1a
+    image: orbsnetworkstaging/evm-reader:v5.3.4@sha256:7a2b98aea4db19c0b1b341aa1229be12a5bcec96c8f5cfcc01a767a617ea21e3
     command: "npm start"
     # Also holds the state cache, like ethereum-reader's.
     volumes:
@@ -73,6 +76,8 @@ services:
       - NODE_ADDRESS
       - ETHEREUM_GENESIS_CONTRACT=0x35eA0D75b2a3aB06393749B4651DfAD1Ffd49A77
       - ETHEREUM_ENDPOINT=${MATIC_ENDPOINT}
+      # Required: the reader defaults to chain 1 and would refuse Polygon without this.
+      - ETHEREUM_CHAIN_ID=137
       # The block before the registry was deployed on Polygon (25502848); nothing earlier
       # holds an event. Changing it invalidates the state cache, so only change it on purpose.
       - ETHEREUM_FIRST_BLOCK=25502847
