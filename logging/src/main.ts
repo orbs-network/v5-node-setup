@@ -4,6 +4,7 @@ import { writeStatusToDisk } from "./status";
 import { DockerLogDemuxer } from "./demux";
 import { buildDockerLogQuery, buildFileLogOptions, QueryError, UnsupportedQueryError } from "./query";
 import { isFileBacked, logFilePath, readLogFile } from "./filelog";
+import { NginxLogMasker } from "./mask";
 
 const app: Express = express();
 const port: number = 80;
@@ -71,8 +72,12 @@ class ContainerNotFound extends Error {}
  * This doubles as the existence check: if the container is gone we find out here,
  * before any bytes have been written to the response and while we can still set
  * a status code.
+ *
+ * It also returns the container's real name. Docker accepts an id or an id prefix in
+ * place of a name, so the name in the URL is not enough to know which container is
+ * being read - and the nginx log must be masked however it is asked for.
  */
-async function containerUsesTty(name: string): Promise<boolean> {
+async function inspectContainer(name: string): Promise<{ tty: boolean; name: string }> {
   const { response } = await dockerGet(`/containers/${encodeURIComponent(name)}/json`);
 
   if (response.statusCode === 404) {
@@ -85,7 +90,10 @@ async function containerUsesTty(name: string): Promise<boolean> {
   }
 
   const inspected = JSON.parse(await readBody(response));
-  return inspected?.Config?.Tty === true;
+  return {
+    tty: inspected?.Config?.Tty === true,
+    name: String(inspected?.Name ?? "").replace(/^\//, ""),
+  };
 }
 
 function respondToQueryError(err: unknown, res: Response): void {
@@ -166,7 +174,7 @@ app.get("/service/:name/log", async (req: Request, res: Response) => {
   }
 
   try {
-    const tty = await containerUsesTty(containerName);
+    const { tty, name } = await inspectContainer(containerName);
     const { clientRequest, response } = await dockerGet(
       `/containers/${encodeURIComponent(containerName)}/logs?${dockerQuery}`
     );
@@ -184,7 +192,9 @@ app.get("/service/:name/log", async (req: Request, res: Response) => {
     // max-size * max-file per container (150MB as configured in
     // docker-compose.yml), and the API reads across the rotated files, so an
     // unfiltered request would otherwise buffer all of it before sending a byte.
-    const logs = tty ? response : response.pipe(new DockerLogDemuxer());
+    const demuxed = tty ? response : response.pipe(new DockerLogDemuxer());
+    // nginx's log names its callers; the public copy blurs them. See mask.ts.
+    const logs = name === "nginx" ? demuxed.pipe(new NginxLogMasker()) : demuxed;
     logs.pipe(res);
 
     // A client that gives up halfway must not leave the daemon streaming the

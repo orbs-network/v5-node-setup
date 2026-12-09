@@ -71,18 +71,24 @@ function wholeNumber(name: string, value: string): number {
   return parsed;
 }
 
+/**
+ * The most lines one request returns. This endpoint is public, and without a cap anyone
+ * could pull a component's whole log - up to 150MB across Docker's rotated files - as often
+ * as nginx lets them, which is a cheap way to spend a node's disk reads and bandwidth.
+ * Asking for more, or for `all`, or not saying, returns the last MAX_TAIL lines. To read
+ * further back, step back with `until`. The full log is always there over SSH.
+ */
+export const MAX_TAIL = 2000;
+
 function tailValue(raw: unknown): string {
   const value = scalar("tail", raw);
-  if (value === undefined) {
-    return "all";
-  }
-  if (value.toLowerCase() === "all") {
-    return "all";
+  if (value === undefined || value.toLowerCase() === "all") {
+    return String(MAX_TAIL);
   }
   if (!/^\d+$/.test(value)) {
     throw new QueryError(`'tail' must be a non-negative whole number or 'all', got '${value}'`);
   }
-  return String(wholeNumber("tail", value));
+  return String(Math.min(wholeNumber("tail", value), MAX_TAIL));
 }
 
 /**
@@ -138,7 +144,7 @@ function timestamp(name: string, raw: unknown, nowMillis: number): string | unde
 export function buildFileLogOptions(
   query: Record<string, unknown>,
   component: string
-): { tail: number | "all" } {
+): { tail: number } {
   if (query.follow !== undefined) {
     throw new UnsupportedQueryError(
       "'follow' is not supported: poll with 'tail' instead - " +
@@ -155,8 +161,7 @@ export function buildFileLogOptions(
     }
   }
 
-  const tail = tailValue(query.tail);
-  return { tail: tail === "all" ? "all" : Number(tail) };
+  return { tail: Number(tailValue(query.tail)) };
 }
 
 export function buildDockerLogQuery(

@@ -11,14 +11,14 @@ GET /service/<container>/logs
 ```
 
 Returns the container's log as `text/plain`. With no parameters you get the
-whole log, which is what this endpoint has always done.
+last 2000 lines. No request returns more than that (see "Limits" below).
 
 The query parameters are Docker's own, passed through to the daemon, so if you
 know `docker logs` you know this endpoint.
 
 | Parameter | Values | Meaning |
 |---|---|---|
-| `tail` | non-negative integer, or `all` (default) | Only the last N lines |
+| `tail` | non-negative integer, or `all` | Only the last N lines, at most 2000 (the default) |
 | `since` | unix seconds, RFC3339, or a relative age like `15m` / `2h` | Only entries after this point |
 | `until` | same as `since` | Only entries before this point |
 | `timestamps` | `1/0`, `true/false` (default off) | Prefix each line with its timestamp |
@@ -53,11 +53,29 @@ parameter rather than being silently dropped.
   accepted and ignored. `recovery` has a route but nothing writes its file, so
   it returns `404`. See the repo README for the detail.
 
+## Limits
+
+This endpoint is public, so it is shaped so that anyone may use it without being able to
+hurt the node or the people who call it.
+
+- **At most 2000 lines per request.** `tail` above that, `tail=all`, or no `tail` all
+  return the last 2000. A whole log is up to ~150MB, and pulling it in a loop is a cheap
+  way to spend a node's disk reads and bandwidth. To read further back, step back with
+  `until`. nginx also limits `/logs` to 2 requests a second per caller.
+- **The nginx log is masked.** It is the only log that records who called the node, so
+  the public copy blurs the callers and keeps everything else:
+  - IPs are cut to their /24 (`186.241.117.x`);
+  - query strings are removed except `src=`;
+  - the referer and X-Forwarded-For are dropped.
+
+  A line that is not a recognisable nginx access or error line is left out. Masking
+  applies however the container is named in the URL (Docker also accepts an id).
+
+The full, unmasked logs stay on the node: an operator reads them over SSH with
+`docker logs <container>`.
+
 ## Retention
 
 Log volume is bounded by the Docker `json-file` driver, configured in
 `docker-compose.yml`: `max-size: 50m` with `max-file: 3`, so up to ~150MB per
-container. The daemon reads across the rotated files, so an unfiltered request
-can return all of it. The response is streamed rather than buffered, so this
-costs bandwidth and time but not memory — though `?tail=` is usually what you
-actually want.
+container. The response is streamed rather than buffered.
