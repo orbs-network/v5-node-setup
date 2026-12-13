@@ -95,7 +95,7 @@ services:
     logging: *default-logging
     container_name: ethereum-writer
     # evm-writer is ethereum-writer hardened for v5: reader gating, spending limits, chain pin.
-    image: orbsnetworkstaging/evm-writer:v5.1.0@sha256:5c892ef0e703c473bc6607e10196617d6f0aa5800da249ef28b27cdb1e42e22d
+    image: orbsnetworkstaging/evm-writer:v5.2.0@sha256:370512b796a3361ab9e5708776c9369f54f197af526008e996142a93b6959332
     command: "npm start"
     volumes:
       - ./.data/ethereum-writer:/opt/orbs/status
