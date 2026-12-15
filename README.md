@@ -16,6 +16,11 @@ they are separable:
 Supporting pieces: `docker-compose.yml` (the stack and the update descriptor),
 `nginx/conf.d/default.conf` (the single HTTP surface), `.env.template`.
 
+Every service in `docker-compose.yml` has `restart: unless-stopped`, so after a host reboot
+Docker starts the whole stack by itself. Nothing else would: control's poll never runs
+`compose up`, and the updater runs it only when it applies a new commit. A service added
+without the policy stays down after the next reboot (#89).
+
 ## How a node tracks this repo
 
 A node keeps the repo checked out at `/opt/orbs/v5-node-setup` and follows one branch,

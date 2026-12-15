@@ -28,6 +28,7 @@ services:
   nginx:
     logging: *default-logging
     container_name: nginx
+    restart: unless-stopped
     image: nginx:latest
     ports:
       - 80:80
@@ -42,6 +43,7 @@ services:
   ethereum-reader:
     logging: *default-logging
     container_name: ethereum-reader
+    restart: unless-stopped
     # Pinned by digest: a tag can be re-pushed on Docker Hub, the digest cannot.
     image: orbsnetworkstaging/evm-reader:v5.3.4@sha256:7a2b98aea4db19c0b1b341aa1229be12a5bcec96c8f5cfcc01a767a617ea21e3
     command: "npm start"
@@ -67,6 +69,7 @@ services:
   matic-reader:
     logging: *default-logging
     container_name: matic-reader
+    restart: unless-stopped
     image: orbsnetworkstaging/evm-reader:v5.3.4@sha256:7a2b98aea4db19c0b1b341aa1229be12a5bcec96c8f5cfcc01a767a617ea21e3
     command: "npm start"
     # Also holds the state cache, like ethereum-reader's.
@@ -94,6 +97,7 @@ services:
   ethereum-writer:
     logging: *default-logging
     container_name: ethereum-writer
+    restart: unless-stopped
     # evm-writer is ethereum-writer hardened for v5: reader gating, spending limits, chain pin.
     image: orbsnetworkstaging/evm-writer:v5.2.0@sha256:370512b796a3361ab9e5708776c9369f54f197af526008e996142a93b6959332
     command: "npm start"
@@ -114,6 +118,7 @@ services:
   signer:
     logging: *default-logging
     container_name: signer
+    restart: unless-stopped
     image: orbsnetworkstaging/signer:v2.6.0-59e1b92f
     command: "/opt/orbs/orbs-signer"
     volumes:
@@ -128,6 +133,7 @@ services:
   logger:
     logging: *default-logging
     container_name: logger
+    restart: unless-stopped
     build:
       context: ./logging
     volumes:
